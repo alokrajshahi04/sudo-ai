@@ -27,6 +27,7 @@ import {
 } from "./models";
 import { GitHubConnections } from "./auth";
 import { analyzeProject, reviewReadiness } from "./analysis";
+import { starterStories, starterInput } from "./starter-stories";
 import { launchCalendar } from "./calendar";
 import { captureSite, captureSchema, captureAvailable } from "./capture";
 import { makeStoryboard, promoAvailable, renderPromo } from "./promo";
@@ -441,7 +442,8 @@ async function readProject(job: Job & { owner: string }) {
     inspected,
     job.analysis?.findings,
   );
-  if (!job.repoFirst || job.launchBrief) {
+  const suggestions = modelConfig(job.modelPreference);
+  if (!job.repoFirst || job.launchBrief || !suggestions.key || !suggestions.base || !suggestions.model) {
     job.progressStep = undefined;
     return;
   }
@@ -503,6 +505,7 @@ app.post("/api/jobs", (req, res) => {
       repository: z.string().max(300),
       brief: z.string().min(3).max(1200).optional(),
       privateConsent: z.boolean().default(false),
+      skipSuggestions: z.boolean().default(false),
       launchBrief: launchBriefSchema.optional(),
       model: z
         .enum(["google", "nebius", "custom"])
@@ -527,7 +530,7 @@ app.post("/api/jobs", (req, res) => {
     owner: res.locals.owner,
     repository: repo.canonical,
     name: repo.repo,
-    repoFirst: !input.brief && !input.launchBrief,
+    repoFirst: !input.skipSuggestions && !input.brief && !input.launchBrief,
     privateConsent: input.privateConsent,
     brief: input.launchBrief
       ? briefText(sanitizeBrief(input.launchBrief))
@@ -711,6 +714,17 @@ app.post("/api/jobs/:id/research", (req, res) => {
     clearGenerated(job);
   });
   res.status(202).json(publicJob(job));
+});
+app.post("/api/jobs/:id/starter", (req, res) => {
+  const job = getJob(req.params.id, res.locals.owner);
+  if (busy.has(job.id)) throw new AppError(409, "Wait for the current operation.");
+  const result = starterStories(job, starterInput.parse(req.body));
+  // This route only creates a first draft. It never resets reviewed work.
+  job.positioning = result;
+  job.selectedAngle = 0;
+  job.launchStrategy = undefined;
+  job.phases.position = { state: "completed" };
+  res.json(publicJob(job));
 });
 app.post("/api/jobs/:id/position", (req, res) => {
   const job = getJob(req.params.id, res.locals.owner);

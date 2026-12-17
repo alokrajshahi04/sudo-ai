@@ -32,7 +32,7 @@ npm run setup:browser
 npm run dev
 ```
 
-Open http://localhost:5173. Add your own provider credentials to the ignored `.env`, then restart the API. Source inspection and manual briefs work without a model key; generation requires a configured provider. No API keys are entered in the browser.
+Open http://localhost:5173. Add your own provider credentials to the ignored `.env`, then restart the API. For a public repository, **Start without AI** needs no model key: write the brief, enter one shareable sentence, choose between two creator templates, then review the posts and download the ZIP. The app still reads GitHub; starter stories do not call AI or run public research. If a provider is already configured, check **Skip AI suggestions** before reading the repository to avoid a model call for the brief. AI stories and optional paid media still require their own provider credentials. No API keys are entered in the browser.
 
 The default app runs on localhost. Jobs, reviewed edits and media persist in ignored `.local/sudo-launch.sqlite` for seven days (`SUDO_RETENTION_DAYS`); deletion removes the job and its media. The database has owner-only file permissions and contains project content, not provider keys or GitHub tokens. Keep the same browser cookie to resume your jobs. Interrupted operations require an explicit retry; paid calls never retry automatically.
 

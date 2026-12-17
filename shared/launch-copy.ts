@@ -18,7 +18,9 @@ export function currentDrafts(job: Job): LaunchDrafts | undefined {
 export function generatedCopy(job: Job): LaunchCopy {
   const angle = job.positioning?.angles[job.selectedAngle];
   if (!angle) return { linkedin: "", x: "", instagram: "", narration: "" };
-  const link = job.site?.reachable ? job.site.finalUrl : job.repository;
+  const link = job.positioning?.provider === "template"
+    ? "" // Creator templates already include the public repository link.
+    : job.site?.reachable ? job.site.finalUrl : job.repository;
   const framing = [angle.title, link].filter(Boolean).join("\n\n");
   const bodyBudget = copyLimits.instagram - framing.length - 2;
   const instagram = [angle.title, angle.linkedin.slice(0, Math.max(0, bodyBudget)).trimEnd(), link].filter(Boolean).join("\n\n");

@@ -83,6 +83,7 @@ export default function App() {
     [repo, setRepo] = useState(""),
     [demoUrl,setDemoUrl]=useState(""),
     [privateConsent, setPrivateConsent] = useState(false),
+    [skipSuggestions, setSkipSuggestions] = useState(false),
     [formError, setFormError] = useState(""),
     [creating, setCreating] = useState(false);
   const modelChosenRef = useRef(!!savedModel());
@@ -381,6 +382,7 @@ export default function App() {
         repository: repo,
         model,
         privateConsent,
+        skipSuggestions,
         ...(demoUrl.trim() ? {demoUrl:demoUrl.trim()} : {}),
       });
       updateJob(next);
@@ -970,8 +972,18 @@ export default function App() {
               {capabilities?.models.find((m) => m.provider === model)
                 ?.configured
                 ? `Brief suggestions use ${capabilities.models.find((m) => m.provider === model)?.model}. This uses your configured model quota.`
-                : "Source review works without a model. Configure one in Settings for brief suggestions, or fill the brief yourself."}
+                : "Write the brief yourself. Public projects can use editable launch templates without an AI key."}
             </div>
+            {capabilities?.models.find((m) => m.provider === model)?.configured && (
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  checked={skipSuggestions}
+                  onChange={(e) => setSkipSuggestions(e.target.checked)}
+                />
+                Skip AI suggestions. I’ll write the brief myself.
+              </label>
+            )}
             {capabilities?.githubAuth?.connected && (
               <label className="checkbox-label">
                 <input

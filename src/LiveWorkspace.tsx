@@ -30,6 +30,7 @@ export default function LiveWorkspace({
 }) {
   const editedBrief = useRef(false);
   const [audience, setAudience] = useState(job.launchBrief?.audience || "");
+  const [oneLiner, setOneLiner] = useState("");
   const [goal, setGoal] = useState(job.launchBrief?.goal || "");
   const [context, setContext] = useState(
     job.launchBrief?.context ||
@@ -125,6 +126,9 @@ export default function LiveWorkspace({
   useEffect(() => {
     if (job.inspection?.homepage && !site) setSite(job.inspection.homepage);
   }, [job.inspection]);
+  const storySource = job.positioning?.provider === "template"
+    ? "None (creator template)"
+    : job.positioning ? `${job.positioning.provider} / ${job.positioning.model}` : "Not run";
   function downloadKit() {
     if (!chosen) return;
     const sections = [
@@ -146,7 +150,7 @@ export default function LiveWorkspace({
     }
     const evidence = launchEvidence(job);
     sections.push(
-      `## References\nRepository: ${job.repository}\nRevision: ${job.inspection?.revision || "Not inspected"}\nModel: ${job.positioning?.provider} / ${job.positioning?.model}\n\n${evidence
+      `## References\nRepository: ${job.repository}\nRevision: ${job.inspection?.revision || "Not inspected"}\nModel: ${storySource}\n\n${evidence
         .filter((e) => chosen.evidenceIds.includes(e.id))
         .map((e) => `- ${e.id}: ${e.title} — ${e.url}`)
         .join("\n")}`,
@@ -698,6 +702,46 @@ export default function LiveWorkspace({
                 Edit brief
               </button>
             </div>
+            {job.inspection?.private === false && job.launchBrief && !job.positioning && (
+              <details className="research-options starter-stories" open={!modelReady}>
+                <summary>
+                  Start without AI <span className="footnote">No model key or research calls</span>
+                </summary>
+                <form
+                  className="research-options-body"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (running || !job.inspection || !job.launchBrief) return;
+                    void act("starter", {
+                      oneLiner: oneLiner.trim(),
+                      revision: job.inspection.revision,
+                      audience: job.launchBrief.audience,
+                    });
+                  }}
+                >
+                  <label htmlFor="starter-sentence">Describe one thing your project does today.</label>
+                  <input
+                    id="starter-sentence"
+                    value={oneLiner}
+                    onChange={(e) => setOneLiner(e.target.value)}
+                    required
+                    minLength={8}
+                    maxLength={150}
+                    disabled={running}
+                    placeholder="Turn lecture notes into a practice quiz."
+                    aria-describedby="starter-help"
+                  />
+                  <p className="footnote" id="starter-help">
+                    Your sentence, audience and public repo link become two editable drafts:
+                    one for first impressions and one for technical feedback. No code excerpts.
+                  </p>
+                  <button className={modelReady ? "outline compact-action" : "primary"}
+                    disabled={running || oneLiner.trim().length < 8}>
+                    Create starter drafts →
+                  </button>
+                </form>
+              </details>
+            )}
             <details className="research-options">
               <summary>
                 Research settings{" "}
@@ -829,7 +873,7 @@ export default function LiveWorkspace({
             <p className="footnote">
               {modelReady
                 ? "Uses the selected model’s quota. You review the output before publishing."
-                : "Connect a model to generate stories."}{" "}
+                : "Connect a model to generate AI stories."}{" "}
               {job.positioning &&
                 "Regeneration replaces the current stories, plan and generated media."}
             </p>
@@ -879,8 +923,9 @@ export default function LiveWorkspace({
                         <p>{a.x}</p>
                       </div>
                       <span className="footnote">
-                        {a.evidenceIds.length} supporting references · review
-                        claims
+                        {job.positioning?.provider === "template"
+                          ? "Creator template · check claims before sharing"
+                          : a.evidenceIds.length + " supporting references · review claims"}
                       </span>
                     </button>
                   ))}
@@ -1613,12 +1658,9 @@ export default function LiveWorkspace({
               </strong>
             </div>
             <div className="context-item">
-              <span>Actual model use</span>
-              <strong>
-                {job.positioning
-                  ? `${job.positioning.provider} / ${job.positioning.model}`
-                  : "Not run"}
-              </strong>
+              <span>Story model</span>
+              <strong>{storySource}</strong>
+              {job.analysis && <small>Brief: {job.analysis.provider} / {job.analysis.model}</small>}
             </div>
             <div className="context-item">
               <span>Source revision</span>

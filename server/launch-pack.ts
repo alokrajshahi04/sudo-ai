@@ -25,7 +25,8 @@ export function jobReceipt(job: Job) {
     actualExecution:{
       sourceInspected:!!job.inspection, sourceRevision:job.inspection?.revision || null,builtRevision:null,
       analysisModel:job.analysis ? {provider:job.analysis.provider,id:job.analysis.model} : null,
-      model:job.positioning ? {provider:job.positioning.provider,id:job.positioning.model} : null,
+      storyMethod:job.positioning ? job.positioning.provider === "template" ? "creator-template" : "model" : null,
+      model:job.positioning && job.positioning.provider !== "template" ? {provider:job.positioning.provider,id:job.positioning.model} : null,
       videoWorkflow:job.storyboard?.workflow || null, deploymentExecuted:false,
       research:job.research?.coverage || "Not run",httpCheck:job.site || null,interactionVerified:false,
       automaticCapture:!!job.capture,capture:job.capture || null,

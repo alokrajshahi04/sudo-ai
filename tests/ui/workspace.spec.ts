@@ -39,6 +39,7 @@ function fixture(
     artifacts: [],
     inspection: {
       revision: "a".repeat(40),
+      private: false,
       branch: "main",
       profile,
       buildCommand: null,
@@ -242,6 +243,19 @@ async function mockApi(
       job.phases.research = { state: "running" };
       job.positioning = undefined;
       job.launchStrategy = undefined;
+      data = job;
+    } else if (method === "POST" && path.endsWith("/starter")) {
+      const input = route.request().postDataJSON();
+      expect(input.revision).toBe(job.inspection?.revision);
+      expect(input.audience).toBe(job.launchBrief?.audience);
+      const stories = positioning()!;
+      job.positioning = {
+        ...stories,
+        provider: "template",
+        model: null,
+        angles: stories.angles.map(angle => ({ ...angle, linkedin: input.oneLiner })),
+      };
+      job.phases.position = { state: "completed" };
       data = job;
     } else if (method === "POST" && path.endsWith("/position")) {
       job.phases.position = { state: "running" };
@@ -540,9 +554,10 @@ test("missing model gives an actionable setup state; commands remain optional", 
   ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Open model setup →" }),
-  ).toBeInViewport();
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create starter drafts →" })).toBeInViewport();
   await expect(
-    page.getByText("Connect a model to generate stories.", { exact: true }),
+    page.getByText("Connect a model to generate AI stories.", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Open model setup →" }).click();
   await expect(
@@ -961,4 +976,26 @@ test("repository demo offers consented automatic recording without exact-step se
   await expect(
     page.getByLabel("Buttons to click", { exact: false }),
   ).not.toBeVisible();
+});
+
+test("a creator without a provider can take a public project from brief to export", async ({ page }) => {
+  const backend = await mockApi(page, { configured: false });
+  await page.goto("/");
+  await page.getByRole("button", { name: "or start with a repository →" }).click();
+  await fillBrief(page, fixture().repository);
+  await page.getByRole("button", { name: "Continue to launch stories →" }).click();
+  const submit = page.getByRole("button", { name: "Create starter drafts →" });
+  await expect(submit).toBeDisabled();
+  const sentence = "Track project requests in one inbox.";
+  await page.getByLabel("Describe one thing your project does today.").fill(sentence);
+  await submit.click();
+  await page.getByRole("button", { name: /STORY 02/ }).click();
+  await page.getByRole("button", { name: "Use this story & prepare my pack →" }).click();
+  await expect(page.getByLabel("LinkedIn post", { exact: true })).toHaveValue(sentence);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download text draft ↓" }).click();
+  const kit = await readFile((await (await download).path())!, "utf8");
+  expect(kit).toContain("Model: None (creator template)");
+  expect(backend.calls).toEqual(["jobs", "brief", "starter", "angle", "strategy"]);
+  await assertWorkspaceFits(page);
 });

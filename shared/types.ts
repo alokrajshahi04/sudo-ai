@@ -50,13 +50,14 @@ export interface Angle {
   x: string;
   narration: string;
 }
-export interface Positioning {
+export type Positioning = {
   angles: Angle[];
   limitations: string[];
-  provider: ModelProvider;
-  model: string;
   generatedAt: string;
-}
+} & (
+  | { provider: ModelProvider; model: string }
+  | { provider: "template"; model: null }
+);
 export interface SiteCheck {
   url: string;
   finalUrl: string;
