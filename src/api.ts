@@ -1,4 +1,9 @@
 import type { Job, Capabilities } from "../shared/types";
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
 export async function api<T>(
   path: string,
   body?: unknown,
@@ -24,7 +29,7 @@ export async function api<T>(
       "Local API is not available. Run npm run dev to start the frontend and backend.",
   }));
   if (!response.ok || data.error)
-    throw new Error(data.error || "Request failed.");
+    throw new ApiError(response.status, data.error || "Request failed.");
   return data as T;
 }
 export const getCapabilities = () => api<Capabilities>("/capabilities");

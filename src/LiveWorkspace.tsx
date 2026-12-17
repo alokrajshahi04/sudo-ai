@@ -3,6 +3,7 @@ import type { Job, Capabilities, ModelProvider } from "../shared/types";
 import { launchEvidence } from "../shared/evidence";
 import CaptureControls from "./CaptureControls";
 import DraftEditor from "./DraftEditor";
+import { recoveryKey, type DraftBuffers } from "./draft-recovery";
 import InstagramPack from "./InstagramPack";
 import { selectedCopy, currentDrafts } from "../shared/launch-copy";
 import { api, getJob } from "./api";
@@ -11,6 +12,7 @@ export default function LiveWorkspace({
   job,
   stage,
   capabilities,
+  buffers,
   model,
   onJob,
   onDeleted,
@@ -21,6 +23,7 @@ export default function LiveWorkspace({
   job: Job;
   stage: Stage;
   capabilities: Capabilities | null;
+  buffers: DraftBuffers;
   model: ModelProvider;
   onJob: (j: Job) => void;
   onDeleted: () => void;
@@ -1023,7 +1026,9 @@ export default function LiveWorkspace({
                   </button>
                 </div>
                 <DraftEditor
+                  key={recoveryKey(job)}
                   job={job}
+                  buffers={buffers}
                   busy={running}
                   onJob={onJob}
                   onNotice={onNotice}

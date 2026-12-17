@@ -36,6 +36,8 @@ Open http://localhost:5173. Add your own provider credentials to the ignored `.e
 
 The default app runs on localhost. Jobs, reviewed edits and media persist in ignored `.local/sudo-launch.sqlite` for seven days (`SUDO_RETENTION_DAYS`); deletion removes the job and its media. The database has owner-only file permissions and contains project content, not provider keys or GitHub tokens. Keep the same browser cookie to resume your jobs. Interrupted operations require an explicit retry; paid calls never retry automatically.
 
+Unsaved Launch Pack edits stay with their exact story when navigating between stages. For verified public repos, the same tab can also recover edits after a refresh via session storage; closing the tab may clear them. Private repo edits are held in page memory only until explicitly saved. Recovery is not approval: reviewed downloads still use only saved copy. If the saved revision changes, copy or download an unsaved text backup before loading the newer draft.
+
 ## Host a demo on Render
 
 The included [Render Blueprint](render.yaml) builds a Docker web service with Chromium, FFmpeg and a persistent SQLite disk. It selects **1 CPU / 2 GB RAM at $25/month**, billed proportionally to running time, plus a 1 GB disk at $0.25/month. Render's free web service has 512 MB RAM; the advertised 25 MB belongs to its Key Value service. The larger web instance is recommended for video capture and rendering.

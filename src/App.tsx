@@ -1,3 +1,4 @@
+import { clearJobRecovery, type DraftBuffers } from "./draft-recovery";
 import { useEffect, useRef, useState } from "react";
 import LiveWorkspace, { type Stage } from "./LiveWorkspace";
 import { api, getCapabilities, getJob } from "./api";
@@ -86,6 +87,7 @@ export default function App() {
     [skipSuggestions, setSkipSuggestions] = useState(false),
     [formError, setFormError] = useState(""),
     [creating, setCreating] = useState(false);
+  const draftBuffers = useRef<DraftBuffers>(new Map());
   const modelChosenRef = useRef(!!savedModel());
   function chooseModel(provider: ModelProvider) {
     modelChosenRef.current = true;
@@ -134,7 +136,13 @@ export default function App() {
       await api("/auth/github/disconnect", {});
       setCapabilities(await getCapabilities());
       setSavedJobs(await api<Job[]>("/jobs"));
-      if (job?.inspection?.private) setJob(null);
+      for (const item of savedJobs) {
+        if (item.inspection?.private) clearJobRecovery(item.id, draftBuffers.current);
+      }
+      if (job?.inspection?.private) {
+        clearJobRecovery(job.id, draftBuffers.current);
+        setJob(null);
+      }
       setDiscovery(null);
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Disconnect failed.");
@@ -153,12 +161,12 @@ export default function App() {
   }
   const currentStep: Stage =
     stage === "strategy" || stage === "studio" ? "pack" : stage;
-  function updateJob(next: Job) {
-    setJob(next);
-    setSavedJobs((previous) => [
-      ...previous.filter((j) => j.id !== next.id),
-      next,
-    ]);
+  function updateJob(next: Job, select = true) {
+    setJob((current) => select || current?.id === next.id ? next : current);
+    setSavedJobs((previous) => {
+      if (!select && !previous.some((j) => j.id === next.id)) return previous;
+      return [...previous.filter((j) => j.id !== next.id), next];
+    });
   }
   function showCommands() {
     setCommandOpen(true);
@@ -629,9 +637,11 @@ export default function App() {
                   job={job}
                   stage={stage}
                   capabilities={capabilities}
+                  buffers={draftBuffers.current}
                   model={model}
-                  onJob={updateJob}
+                  onJob={(next) => updateJob(next, false)}
                   onDeleted={() => {
+                    clearJobRecovery(job.id, draftBuffers.current);
                     setSavedJobs((previous) =>
                       previous.filter((j) => j.id !== job.id),
                     );

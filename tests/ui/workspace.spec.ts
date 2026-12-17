@@ -351,6 +351,17 @@ async function mockApi(
         error: "Music access is unavailable for this key.",
       };
       data = job;
+    } else if (method === "POST" && path.endsWith("/drafts")) {
+      const input = route.request().postDataJSON();
+      if (input.expectedUpdatedAt !== (job.drafts?.updatedAt ?? null)) {
+        await route.fulfill({ status: 409, json: { error: "The saved drafts changed." } });
+        return;
+      }
+      const now = new Date().toISOString();
+      job.drafts = { linkedin: input.linkedin, x: input.x, instagram: input.instagram,
+        narration: input.narration, updatedAt: now, reviewedAt: now,
+        angleIndex: input.angleIndex, positioningGeneratedAt: input.positioningGeneratedAt };
+      data = job;
     } else if (method === "POST" && path.endsWith("/strategy")) {
       job.launchStrategy = {
         launchType: "showcase",
@@ -998,4 +1009,81 @@ test("a creator without a provider can take a public project from brief to expor
   expect(kit).toContain("Model: None (creator template)");
   expect(backend.calls).toEqual(["jobs", "brief", "starter", "angle", "strategy"]);
   await assertWorkspaceFits(page);
+});
+
+
+function readyPack(privateRepo = false): Job {
+  const job = fixture();
+  job.inspection!.private = privateRepo;
+  job.positioning = positioning();
+  job.launchStrategy = {
+    launchType: "showcase", angleTitle: job.positioning!.angles[0].title,
+    checklist: [], channels: [], createdAt: new Date().toISOString(),
+  };
+  return job;
+}
+
+test("same-tab recovery survives stage changes and refresh without marking drafts reviewed", async ({ page }) => {
+  const backend = await mockApi(page, { restored: readyPack(), configured: false });
+  await page.goto("/");
+  const post = page.getByLabel("X post", { exact: true });
+  await post.fill("Unpublished revision survives a refresh.");
+  await page.getByRole("button", { name: "1 Project brief" }).click();
+  await page.getByRole("button", { name: "3 Launch pack" }).click();
+  await expect(post).toHaveValue("Unpublished revision survives a refresh.");
+  await page.reload();
+  await expect(post).toHaveValue("Unpublished revision survives a refresh.");
+  await expect(page.getByText("Recovered your unsaved edits.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download complete ZIP ↓" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save reviewed edits →" })).toBeDisabled();
+  expect(backend.calls).toEqual([]);
+  await page.getByLabel("I reviewed the claims").check();
+  await page.getByRole("button", { name: "Save reviewed edits →" }).click();
+  await expect(page.getByText("Reviewed and saved", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download complete ZIP ↓" })).toBeEnabled();
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith("sudo-draft-recovery:")))).toBe(false);
+  await page.reload();
+  await expect(post).toHaveValue("Unpublished revision survives a refresh.");
+  await expect(page.getByText("Recovered your unsaved edits.")).toHaveCount(0);
+});
+
+test("private unsaved text stays in page memory when switching stages", async ({ page }) => {
+  await mockApi(page, { restored: readyPack(true), configured: false });
+  await page.goto("/");
+  const post = page.getByLabel("X post", { exact: true });
+  await post.fill("Fictional private draft.");
+  await expect(page.getByText("A refresh may lose these unsaved edits.")).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith("sudo-draft-recovery:")))).toBe(false);
+  await page.getByRole("button", { name: "1 Project brief" }).click();
+  await page.getByRole("button", { name: "3 Launch pack" }).click();
+  await expect(post).toHaveValue("Fictional private draft.");
+  await page.getByRole("button", { name: "Discard unsaved edits" }).click();
+  await expect(post).toHaveValue("X draft for story 1");
+  await expect(page.getByText("Unsaved edits", { exact: true })).toHaveCount(0);
+});
+
+test("recovery detects a newer saved revision and lets the user rescue their edits", async ({ page }) => {
+  const backend = await mockApi(page, { restored: readyPack(), configured: false });
+  await page.goto("/");
+  const post = page.getByLabel("X post", { exact: true });
+  await post.fill("My local, unsubmitted draft.");
+  const current = backend.getJob();
+  current.drafts = {
+    linkedin: "Saved in a different tab", x: "Newer reviewed wording",
+    narration: "The newer reviewed voiceover.", instagram: "Newer caption",
+    updatedAt: new Date().toISOString(), angleIndex: 0, positioningGeneratedAt: current.positioning!.generatedAt,
+  };
+  await page.getByLabel("I reviewed the claims").check();
+  await page.getByRole("button", { name: "Save reviewed edits →" }).click();
+  await expect(page.getByText("The saved drafts changed. Your edits are still here")).toBeVisible();
+  await expect(post).toHaveValue("My local, unsubmitted draft.");
+  await expect(page.getByRole("button", { name: "Save reviewed edits →" })).toBeDisabled();
+  expect(current.drafts.x).toBe("Newer reviewed wording");
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download unsaved text backup ↓" }).click();
+  const downloaded = await waiting;
+  expect(await readFile((await downloaded.path())!, "utf8")).toContain("My local, unsubmitted draft.");
+  await page.getByRole("button", { name: "Discard edits and load saved drafts →" }).click();
+  await expect(post).toHaveValue("Newer reviewed wording");
+  expect(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith("sudo-draft-recovery:")))).toBe(false);
 });
