@@ -14,7 +14,7 @@ Sudo Launch helps student and solo developers explain, demonstrate and share pro
 - Uses repository context and your audience/goal to write launch stories, without readiness checklists or deployment gates.
 - Writes two evidence-cited launch stories using Gemma through AI Studio, Nebius GLM, or a locally configured compatible model. You confirm the brief and review findings first.
 - Records an approved public demo with bounded AI-selected interactions or your exact click/scroll steps, or accepts uploaded footage and screenshots. Videos without product visuals use a branded explainer; raw code is never shown as demo footage.
-- Composes portrait 1080×1920 or landscape 1280×720 MP4s using a reviewed storyboard, optional ElevenLabs narration/music, and captions aligned to the generated voice. Exports a poster and SRT too.
+- Composes portrait 1080×1920 or landscape 1280×720 MP4s using a reviewed storyboard, optional local Kokoro narration or ElevenLabs narration/music, and captions aligned to the generated voice. Exports a poster and SRT too.
 - Saves reviewed copy edits and composes five 1080×1350 Instagram slides from the chosen story and optional product screenshot.
 - Downloads one ZIP with current copy, available media, carousel, storyboard and execution receipt. A future launch date adds manual calendar reminders.
 - Keeps session-owned jobs, edits and media in local SQLite across restarts. You review and publish posts yourself.
@@ -35,6 +35,28 @@ npm run dev
 Open http://localhost:5173. Add your own provider credentials to the ignored `.env`, then restart the API. For a public repository, **Start without AI** needs no model key: write the brief, enter one shareable sentence, choose between two creator templates, then review the posts and download the ZIP. The app still reads GitHub; starter stories do not call AI or run public research. If a provider is already configured, check **Skip AI suggestions** before reading the repository to avoid a model call for the brief. AI stories and optional paid media still require their own provider credentials. No API keys are entered in the browser.
 
 The default app runs on localhost. Jobs, reviewed edits and media persist in ignored `.local/sudo-launch.sqlite` for seven days (`SUDO_RETENTION_DAYS`); deletion removes the job and its media. The database has owner-only file permissions and contains project content, not provider keys or GitHub tokens. Keep the same browser cookie to resume your jobs. Interrupted operations require an explicit retry; paid calls never retry automatically.
+
+Unsaved Launch Pack edits stay with their exact story when navigating between stages. For verified public repos, the same tab can also recover edits after a refresh via session storage; closing the tab may clear them. Private repo edits are held in page memory only until explicitly saved. Recovery is not approval: reviewed downloads still use only saved copy. If the saved revision changes, copy or download an unsaved text backup before loading the newer draft.
+
+## Local narration without ElevenLabs
+
+Try the offline sample first. With Node 22.13+, the main dependencies (`npm ci`), and FFmpeg with libmp3lame on PATH, opt in from the project root:
+
+```bash
+npm ci --prefix voice --ignore-scripts --no-audit --no-fund
+npm run voice:setup -- --download
+npm run voice:demo
+```
+
+The first two commands download the CPU runtime and a SHA-256-pinned 92.4 MB Kokoro model from Hugging Face. Allow roughly 500 MB installed plus npm cache. See [exact assets and terms](THIRD_PARTY_NOTICES.md#optional-local-voice). Neither the main install nor app startup fetches them. Skip these steps to use text, silent video or a configured ElevenLabs voice. Remove `voice/models` and `voice/node_modules` to uninstall.
+
+**Listen:** open the new `.local/voice-demo-*/narration.mp3`. The same folder contains phrase-timed SRT and a launch ZIP with editable posts, script, captions, audio and an execution receipt. This offline sample uses a prewritten Sudo Launch story, not live GitHub data or a model-generated post.
+
+**Your project:** restart the app, read a public GitHub project, write a brief and choose a starter draft. In **Launch pack → Create a launch video → Voice & captions**, select **Kokoro · local CPU**, review a short English script and generate locally. Select any caption to replay that phrase. Download MP3/SRT individually or the complete ZIP. Aim for 45–55 words; the promo is limited to 25 seconds. The ZIP supports longer narration. Check names and pronunciation before sharing.
+
+The fixed Heart voice runs on the local API machine. No script goes to a speech provider in local mode. A failed generation never falls back to paid speech. The app still contacts GitHub for real repositories, and other enabled AI features can use their own services. Music is separate. Local voice is disabled on hosted demos. Captions use measured phrase boundaries, not word-level alignment. This path was checked on Linux x64; other platforms need a compatible ONNX Runtime and FFmpeg installation.
+
+**Verify:** with the voice installed, Chromium from `npm run setup:browser`, FFmpeg and ffprobe, run `npm run build` then `npm run voice:check`. This opt-in browser walkthrough uses synthetic GitHub responses, real CPU narration and the downloaded ZIP. It writes screenshots under `test-results/voice`. No provider credentials are needed.
 
 ## Host a demo on Render
 

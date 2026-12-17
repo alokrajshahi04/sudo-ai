@@ -12,9 +12,13 @@
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "test": "tsx --test --test-concurrency=2 tests/*.test.ts",
     "test:ui": "playwright test",
-    "setup:browser": "playwright install chromium"
+    "setup:browser": "playwright install chromium",
+    "voice:setup": "node voice/setup.mjs",
+    "voice:demo": "node --import tsx server/voice-demo.ts",
+    "voice:check": "node tests/voice-walkthrough.mjs"
   },
   "dependencies": {
+    "@sparticuz/chromium": "^133.0.0",
     "express": "^5.1.0",
     "fflate": "^0.8.3",
     "ipaddr.js": "^2.2.0",

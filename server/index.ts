@@ -34,6 +34,7 @@ import { makeStoryboard, promoAvailable, renderPromo } from "./promo";
 import { registerDraftRoutes } from "./drafts";
 import { registerPackRoutes, jobReceipt } from "./launch-pack";
 import { currentDrafts, selectedCopy } from "../shared/launch-copy";
+import { localProvenance, localVoiceAvailable, narrateLocally, splitScript } from "./local-voice";
 import { hostingConfig, demoAccess } from "./hosting";
 import {
   validateRecording,
@@ -296,6 +297,7 @@ app.get("/api/capabilities", (_req, res) => {
         configured: !!(c.key && c.model && c.base),
       };
     }),
+    localNarration: localVoiceAvailable(!!hosting.publicOrigin, ffmpegAvailable),
     narration: !!(
       process.env.ELEVENLABS_API_KEY && process.env.ELEVENLABS_VOICE_ID
     ),
@@ -968,10 +970,17 @@ app.post(
     res.status(202).json(publicJob(job));
   },
 );
+function narrationSource(job: Job) {
+  return job.artifacts.find(a => a.type === "narration")?.provenance || "Generated narration.";
+}
 app.post("/api/jobs/:id/narrate", (req, res) => {
   const job = getJob(req.params.id, res.locals.owner);
   const input = z
-    .object({ text: z.string().min(10).max(600), approved: z.literal(true) })
+    .object({
+      text: z.string().trim().min(10).max(600),
+      provider: z.enum(["local", "elevenlabs"]).default("elevenlabs"),
+      approved: z.literal(true),
+    })
     .strict()
     .parse(req.body);
   if (!job.positioning)
@@ -979,10 +988,16 @@ app.post("/api/jobs/:id/narrate", (req, res) => {
       409,
       "Generate and review a storyboard/narration first.",
     );
-  if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_VOICE_ID)
+  const local = input.provider === "local";
+  const script = redact(input.text);
+  if (local) {
+    if (!localVoiceAvailable(!!hosting.publicOrigin, ffmpegAvailable))
+      throw new AppError(409, "Local narration requires a local installation, FFmpeg and the optional Kokoro files. No paid fallback was used.");
+    splitScript(script);
+  } else if (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_VOICE_ID)
     throw new AppError(409, "Configure ElevenLabs locally before narration.");
   operation(job, "narrate", async () => {
-    const aligned = await narrateWithAlignment(redact(input.text));
+    const aligned = await (local ? narrateLocally(script) : narrateWithAlignment(script));
     const audio = aligned.audio;
     const assets = media.get(job.id) || {};
     capacity(
@@ -994,7 +1009,7 @@ app.post("/api/jobs/:id/narrate", (req, res) => {
     );
     assets.narration = audio;
     assets.captions = aligned.srt;
-    job.narrationScript = redact(input.text);
+    job.narrationScript = script;
     if (selectedCopy(job).narration !== job.narrationScript) {
       const previous = currentDrafts(job);
       job.drafts = {
@@ -1019,13 +1034,13 @@ app.post("/api/jobs/:id/narrate", (req, res) => {
       type: "captions",
       url: `/api/jobs/${job.id}/assets/captions`,
       provenance:
-        "SRT aligned to the approved narration using ElevenLabs character timestamps.",
+        local ? localProvenance.captions : "SRT aligned to the approved narration using ElevenLabs character timestamps.",
     });
     job.artifacts.push({
       type: "narration",
       url: `/api/jobs/${job.id}/assets/narration`,
       provenance:
-        "ElevenLabs speech from user-approved narration. Uses configured voice; no voice cloning.",
+        local ? localProvenance.narration : "ElevenLabs speech from user-approved narration. Uses configured voice; no voice cloning.",
     });
   });
   res.status(202).json(publicJob(job));
@@ -1168,7 +1183,7 @@ app.post("/api/jobs/:id/promo", (req, res) => {
       job.artifacts = job.artifacts.filter(
         (a) => !["video", "poster"].includes(a.type),
       );
-      const provenance = `Brag-inspired storyboard; Chromium + FFmpeg composition. ${input.useRecording ? "Real recording in the middle scene" : input.useScreenshot ? "Owner-supplied or captured screenshot" : "Branded product explainer; no runtime footage"}. ${input.useNarration ? "ElevenLabs narration. " : ""}${input.useMusic ? "ElevenLabs music. " : ""}Not an interaction verification.`;
+      const provenance = `Brag-inspired storyboard; Chromium + FFmpeg composition. ${input.useRecording ? "Real recording in the middle scene" : input.useScreenshot ? "Owner-supplied or captured screenshot" : "Branded product explainer; no runtime footage"}. ${input.useNarration ? narrationSource(job) + " " : ""}${input.useMusic ? "ElevenLabs music. " : ""}Not an interaction verification.`;
       for (const type of ["video", "poster"] as const)
         job.artifacts.push({
           type,
@@ -1210,7 +1225,7 @@ app.post("/api/jobs/:id/render", (req, res) => {
     job.artifacts.push({
       type: "video",
       url: `/api/jobs/${job.id}/assets/video`,
-      provenance: `FFmpeg render from user-supplied recording${input.useNarration ? " with ElevenLabs narration" : " without audio"}. No automatic runtime interaction verification.`,
+      provenance: `FFmpeg render from user-supplied recording${input.useNarration ? ". " + narrationSource(job).replace(/\.$/, "") : " without audio"}. No automatic runtime interaction verification.`,
     });
   });
   res.status(202).json(publicJob(job));

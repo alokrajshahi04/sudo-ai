@@ -10,3 +10,5 @@
 .draft-editor-actions .outline { width:auto; margin-top:0; }
 .draft-over-limit,.draft-save-error { color:#ffac8d; }
 @media(max-width:760px) { .draft-editor { padding:16px; } .draft-editor-heading { flex-direction:column; gap:10px; } .draft-editor-grid { grid-template-columns:1fr; } }
+
+.draft-recovery { border-left:2px solid var(--line, #555); margin:0 0 16px; padding:4px 10px; font-size:.875rem; line-height:1.5; }

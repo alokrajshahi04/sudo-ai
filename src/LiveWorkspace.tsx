@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Job, Capabilities, ModelProvider } from "../shared/types";
 import { launchEvidence } from "../shared/evidence";
 import CaptureControls from "./CaptureControls";
+import VoiceStudio from "./VoiceStudio";
 import DraftEditor from "./DraftEditor";
+import { recoveryKey, type DraftBuffers } from "./draft-recovery";
 import InstagramPack from "./InstagramPack";
 import { selectedCopy, currentDrafts } from "../shared/launch-copy";
 import { api, getJob } from "./api";
@@ -11,6 +13,7 @@ export default function LiveWorkspace({
   job,
   stage,
   capabilities,
+  buffers,
   model,
   onJob,
   onDeleted,
@@ -21,6 +24,7 @@ export default function LiveWorkspace({
   job: Job;
   stage: Stage;
   capabilities: Capabilities | null;
+  buffers: DraftBuffers;
   model: ModelProvider;
   onJob: (j: Job) => void;
   onDeleted: () => void;
@@ -67,6 +71,7 @@ export default function LiveWorkspace({
   const mounted = useRef(true);
   const mediaRef = useRef<HTMLDetailsElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const previousNarration = useRef(job.phases.narrate?.state);
   const previousRender = useRef(job.phases.render.state);
   const storiesRef = useRef<HTMLDivElement>(null);
   const modelReady = !!capabilities?.models.find((m) => m.provider === model)
@@ -87,8 +92,6 @@ export default function LiveWorkspace({
   const [query, setQuery] = useState(job.name);
   const [links, setLinks] = useState("");
   const [site, setSite] = useState(job.requestedDemoUrl || job.site?.url || "");
-  const [narration, setNarration] = useState("");
-  const [approved, setApproved] = useState(false);
   const [useVoice, setUseVoice] = useState(false);
   const [useMusic, setUseMusic] = useState(false);
   const [useRecording, setUseRecording] = useState(false);
@@ -114,15 +117,6 @@ export default function LiveWorkspace({
     if (stage === "research" && job.positioning)
       storiesRef.current?.scrollIntoView({ block: "start" });
   }, [job.positioning?.generatedAt]);
-  useEffect(() => {
-    setNarration(job.narrationScript || savedCopy.narration || "");
-    setApproved(false);
-  }, [
-    job.positioning?.generatedAt,
-    job.selectedAngle,
-    job.narrationScript,
-    currentDrafts(job)?.updatedAt,
-  ]);
   useEffect(() => {
     if (job.inspection?.homepage && !site) setSite(job.inspection.homepage);
   }, [job.inspection]);
@@ -394,6 +388,14 @@ export default function LiveWorkspace({
   useEffect(() => {
     if (audio) setUseVoice(true);
   }, [audio?.url, job.narrationScript]);
+  useEffect(() => {
+    const phase = job.phases.narrate;
+    if (previousNarration.current === "running" && phase?.state === "completed") {
+      setUseVoice(true);
+      onNotice("Narration ready. Select a caption to listen, or download your complete ZIP.");
+    }
+    previousNarration.current = phase?.state;
+  }, [job.phases.narrate?.state]);
   return (
     <section className="workspace-grid">
       <div
@@ -1023,7 +1025,9 @@ export default function LiveWorkspace({
                   </button>
                 </div>
                 <DraftEditor
+                  key={recoveryKey(job)}
                   job={job}
+                  buffers={buffers}
                   busy={running}
                   onJob={onJob}
                   onNotice={onNotice}
@@ -1081,7 +1085,7 @@ export default function LiveWorkspace({
               <summary>
                 <span>
                   <strong>Create a launch video</strong>
-                  <small>Real visuals, ElevenLabs voice and captions</small>
+                  <small>Product visuals, narration and timed captions</small>
                 </span>
                 <span className="section-status">
                   {video ? "Video ready" : "Optional"}
@@ -1166,58 +1170,14 @@ export default function LiveWorkspace({
                     <span>
                       <strong>Voice & captions</strong>
                       <small>
-                        Review the script before using ElevenLabs quota
+                        {capabilities?.mode === "local" ? "Local Kokoro or cloud voice, with script review" : "Review the script before using ElevenLabs quota"}
                       </small>
                     </span>
                   </summary>
                   <div className="video-step-body">
-                    <form
-                      className="inline-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void act("narrate", {
-                          text: narration,
-                          approved: true,
-                        });
-                      }}
-                    >
-                      <label htmlFor="narration">
-                        Review and edit narration
-                      </label>
-                      <textarea
-                        id="narration"
-                        value={narration}
-                        onChange={(e) => {
-                          setNarration(e.target.value);
-                          setApproved(false);
-                        }}
-                        maxLength={600}
-                        placeholder="Generate positioning first, then review the proposed narration."
-                      />
-                      <label className="checkbox-label">
-                        <input
-                          type="checkbox"
-                          checked={approved}
-                          onChange={(e) => setApproved(e.target.checked)}
-                        />
-                        I reviewed the script and approve sending it to
-                        ElevenLabs using my quota.
-                      </label>
-                      <button
-                        className="outline"
-                        disabled={
-                          running ||
-                          draftDirty ||
-                          !approved ||
-                          !job.positioning ||
-                          !capabilities?.narration ||
-                          narration.length < 10
-                        }
-                      >
-                        Generate narration →
-                      </button>
-                    </form>
-                    {audio && <audio src={audio.url} controls />}
+                    <VoiceStudio job={job} capabilities={capabilities}
+                      dirty={draftDirty} running={running}
+                      generate={input => void act("narrate", input)} />
 
                     <details className="video-advanced">
                       <summary>Optional background music</summary>
@@ -1263,12 +1223,6 @@ export default function LiveWorkspace({
                         {music && <audio src={music.url} controls />}
                       </div>
                     </details>
-                    {!capabilities?.narration && (
-                      <p className="footnote">
-                        Configure an ElevenLabs key and voice in Settings to
-                        enable narration.
-                      </p>
-                    )}
                   </div>
                 </details>
                 <details
