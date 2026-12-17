@@ -554,7 +554,7 @@ test("missing model gives an actionable setup state; commands remain optional", 
   const backend = await mockApi(page, { configured: false });
   await page.goto("/");
   await page
-    .getByRole("button", { name: "or start with a repository →" })
+    .getByRole("button", { name: "Private project or demo URL →" })
     .click();
   await fillBrief(page, fixture().repository);
   await page
@@ -742,23 +742,14 @@ test("configured default applies to old jobs and explicit model choice survives 
   await expect(select).toHaveValue("nebius");
 });
 
-test("first-visit guide explains the product and slash shortcut, then stays dismissed", async ({
-  page,
-}, testInfo) => {
-  await mockApi(page, { showWelcome: true });
+test("first visit puts the public repo field first and keeps commands optional", async ({page}, testInfo) => {
+  await mockApi(page);
   await page.goto("/");
-  const welcome = page.getByRole("dialog", { name: "Welcome to Sudo Launch" });
-  await expect(welcome).toBeVisible();
-  await expect(welcome).toContainText("reads your GitHub project");
-  await expect(welcome).toContainText("open commands");
-  await page.screenshot({ path: testInfo.outputPath("welcome.png") });
-  await welcome.getByRole("button", { name: "Explore first →" }).click();
-  await page.reload();
-  await expect(welcome).not.toBeVisible();
-  await page.keyboard.press("/");
-  await expect(
-    page.getByRole("combobox", { name: "Launch command" }),
-  ).toBeVisible();
+  await expect(page.getByLabel("Public GitHub repository", {exact:true})).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("repo-entry.png") });
+  await page.getByRole("button", {name:/Commands/}).click();
+  await expect(page.getByRole("combobox", {name:"Launch command"})).toBeVisible();
 });
 test("repo-first model suggestions are editable and require owner confirmation", async ({
   page,
@@ -766,7 +757,7 @@ test("repo-first model suggestions are editable and require owner confirmation",
   const backend = await mockApi(page);
   await page.goto("/");
   await page
-    .getByRole("button", { name: "or start with a repository →" })
+    .getByRole("button", { name: "Private project or demo URL →" })
     .click();
   const dialog = page.getByRole("dialog", { name: "New launch" });
   await expect(dialog.getByLabel("Who is it for?")).toHaveCount(0);
@@ -992,7 +983,7 @@ test("repository demo offers consented automatic recording without exact-step se
 test("a creator without a provider can take a public project from brief to export", async ({ page }) => {
   const backend = await mockApi(page, { configured: false });
   await page.goto("/");
-  await page.getByRole("button", { name: "or start with a repository →" }).click();
+  await page.getByRole("button", { name: "Private project or demo URL →" }).click();
   await fillBrief(page, fixture().repository);
   await page.getByRole("button", { name: "Continue to launch stories →" }).click();
   const submit = page.getByRole("button", { name: "Create starter drafts →" });

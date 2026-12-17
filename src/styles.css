@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap");
 :root {
   font-family:
     "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -2355,3 +2354,50 @@ dialog .checkbox-label input[type="checkbox"] { flex: 0 0 16px; display: inline-
 }
 .auto-capture { margin-bottom: 18px; padding: 16px; border: 1px solid #424b3b; background: #141711; }
 .auto-capture > strong { font-size: 13px; }
+
+/* The public repository is the product entry point. */
+.launch-intake{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,.75fr);overflow:hidden;border:1px solid #303330;border-radius:16px;background:#111310}
+.launch-entry{padding:clamp(23px,5vw,66px);background:radial-gradient(ellipse at 25% 12%,#25261c 0,transparent 58%);min-width:0;font-family:system-ui,sans-serif}
+.launch-tag{display:inline-flex;gap:8px;align-items:center;color:#cbc8ab;font:600 11px/1.5 ui-monospace,monospace;letter-spacing:.12em}
+.launch-tag i{width:7px;height:7px;border-radius:50%;background:#ffc048}
+.launch-entry h1{font:650 clamp(2.8rem,6.6vw,5.3rem)/.94 system-ui,sans-serif;letter-spacing:-.07em;margin:21px 0 19px;color:#fff9eb}
+.launch-entry h1 span{color:#ffc048}
+.launch-entry > p{max-width:49ch;color:#c9c8c0;font-size:clamp(14px,1.4vw,17px);line-height:1.5;margin:0 0 25px}
+.launch-entry label,.source-draft-form label{display:block;font-weight:640;color:#f0efea;margin-bottom:8px}
+.launch-input-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.launch-input-row input,.source-draft-form input,.source-draft-form select{width:100%;min-width:0;background:#0b0d0c;border:1px solid #555b51;border-radius:7px;padding:11px 12px;min-height:48px;color:#f7f5ee;font-size:16px}
+.launch-input-row .primary{background:#ffc048;color:#181108;border-color:#ffc048;border-radius:7px;white-space:nowrap;padding:0 14px;min-height:48px;font-weight:720;gap:8px}
+.launch-input-row .primary:hover:not(:disabled){background:#ffd174}
+.launch-note-inline{display:block;color:#aeafa4;font-size:12px;margin-top:9px}
+.launch-form-error{color:#ffb4a9!important;margin:9px 0 0!important}
+.launch-alternatives{display:flex;flex-wrap:wrap;gap:7px 15px;margin-top:14px}
+.launch-alternatives .text-button{color:#fff0ce;margin:0;padding:0;min-height:40px;font:550 13px/1.35 system-ui,sans-serif;white-space:normal;text-align:left}
+.launch-output{border-left:1px solid #303330;padding:clamp(20px,3.2vw,38px);align-self:stretch;display:grid;align-content:center;background:#151815;font-family:system-ui,sans-serif}
+.launch-output-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid #3c443d;padding-bottom:11px;color:#cad2c3;font:600 10px/1.3 ui-monospace,monospace;letter-spacing:.045em}
+.launch-output-heading span:nth-child(2){color:#a6b8aa;text-align:right}
+.launch-output ol{list-style:none;margin:0;padding:0}
+.launch-output li{display:grid;grid-template-columns:28px 1fr;gap:12px;padding:16px 0;border-bottom:1px solid #3c443d}
+.launch-output li>span{color:#ffd37e;font:600 13px/1.5 ui-monospace,monospace}
+.launch-output li strong{font-weight:650;color:#f5f6ef;font-size:15px}
+.launch-output li p{font-size:13px;line-height:1.45;color:#b2bdaf;margin:4px 0 0}
+.source-draft-form{max-width:100%;margin:17px 0 21px;border:1px solid #565542;border-radius:10px;padding:clamp(15px,3vw,23px);background:#171812;font-family:system-ui,sans-serif}
+.source-draft-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:15px}
+.source-draft-head h3{font-size:23px;font-weight:650;color:#fff4d9;margin:4px 0 0}
+.draft-badge{color:#ffce79;flex:none;border:1px solid #665446;border-radius:4px;padding:4px 6px;font-size:10px;letter-spacing:.06em}
+.source-draft-form .draft-fill{padding:5px 0;margin:4px 0 0;color:#ffce79;text-align:left}
+.proof-picker{margin-top:15px;min-width:0}
+.proof-picker small{display:inline;font-weight:420;color:#bbb8a5;margin-left:5px}
+.proof-preview{padding:10px 12px;background:#11140e;border:1px solid #3c443d;border-radius:6px;margin-top:7px}
+.proof-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 7px;color:#cecfc2;max-height:9em;overflow:auto}
+.proof-preview a{color:#ffce79;text-decoration:underline}
+.source-draft-form .footnote{margin:12px 0;line-height:1.45}
+@media(max-width:800px){.launch-intake{grid-template-columns:1fr}.launch-output{border-left:0;border-top:1px solid #303330}.launch-entry h1{font-size:clamp(2.7rem,9vw,4.5rem)}}
+@media(max-width:500px){.launch-entry{padding:20px 15px}.launch-input-row{grid-template-columns:1fr}.launch-entry > p{margin-bottom:17px}.launch-output{padding:16px 15px}.launch-output li{padding:12px 0}.launch-output-heading span:nth-child(2){display:none}}
+
+.source-draft-grid{display:grid;gap:12px}.source-draft-claim{min-width:0}
+@media(min-width:920px){.source-draft-grid.has-proof{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:24px}.source-draft-grid .proof-picker{margin-top:0;padding-left:20px;border-left:1px solid #3c443d}}
+
+.pack-download-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pack-download-actions .primary{background:#ffc048;border-color:#ffc048;color:#181108}
+.pack-download-actions .primary:hover:not(:disabled){background:#ffd174}
+@media(max-width:540px){.pack-download-actions{width:100%;display:grid;grid-template-columns:1fr}.pack-heading .pack-download-actions button{width:100%}}

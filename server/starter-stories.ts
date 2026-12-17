@@ -7,6 +7,7 @@ export const starterInput = z.object({
   oneLiner: z.string().trim().min(8).max(150),
   revision: z.string().regex(/^[a-f0-9]{40}$/),
   audience: z.string().min(3).max(250),
+  proofId: z.string().max(80).optional(),
 }).strict();
 
 // Do not clip a URL or leave half of a Unicode character in a short post.
@@ -37,6 +38,14 @@ export function starterStories(job: Job, input: z.infer<typeof starterInput>): P
   const intro = job.launchMode === "prototype" ? "a prototype" : "a project";
   const evidenceIds = source.evidence.filter(e => e.kind === "repository_metadata").map(e => e.id);
   const link = job.repository;
+  const proof = input.proofId
+    ? source.evidence.find(e => e.id === input.proofId && e.kind === "source"
+      && e.url.startsWith(link + "/blob/" + source.revision + "/"))
+    : undefined;
+  if (input.proofId && !proof)
+    throw new AppError(409, "Choose a source from the current repository inspection.");
+  const links = proof ? [link, "Source: " + proof.url] : [link];
+  if (proof) evidenceIds.push(proof.id);
   const opening = `I’m building ${name} for ${audience}.`;
   const firstAsk = "What would you try first?";
   const reviewAsk = "What’s one edge case I should test next?";
@@ -46,7 +55,8 @@ export function starterStories(job: Job, input: z.infer<typeof starterInput>): P
     generatedAt: new Date().toISOString(),
     limitations: [
       "Creator templates use your sentence and audience. No model wrote these drafts.",
-      "Check the wording and repo link. Source inspection does not verify product behavior.",
+      proof ? "The linked file is the source you chose. It does not verify the claim or a live deployment."
+        : "Check the wording and repo link. Source inspection does not verify product behavior.",
     ],
     angles: [
       {
@@ -54,7 +64,7 @@ export function starterStories(job: Job, input: z.infer<typeof starterInput>): P
         audience,
         evidenceIds,
         rationale: "Ask a potential user where this would fit in their day.",
-        linkedin: [opening, sentence, "If this fits a task you do today, what would you try first? What do you use now?", link].join("\n\n"),
+        linkedin: [opening, sentence, "If this fits a task you do today, what would you try first? What do you use now?", ...links].join("\n\n"),
         x: shortPost(sentence, firstAsk, link),
         narration: [opening, sentence, firstAsk].join(" "),
       },
@@ -63,7 +73,7 @@ export function starterStories(job: Job, input: z.infer<typeof starterInput>): P
         audience,
         evidenceIds,
         rationale: "Invite a developer to find the next test case, not just leave a star.",
-        linkedin: [`I’d like a second pair of eyes on ${name}, ${intro} for ${audience}.`, sentence, reviewAsk + " A short example with the expected result would help.", link].join("\n\n"),
+        linkedin: [`I’d like a second pair of eyes on ${name}, ${intro} for ${audience}.`, sentence, reviewAsk + " A short example with the expected result would help.", ...links].join("\n\n"),
         x: shortPost(sentence, reviewAsk, link),
         narration: [`Here’s ${name}, ${intro} for ${audience}.`, sentence, reviewAsk].join(" "),
       },

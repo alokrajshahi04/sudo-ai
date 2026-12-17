@@ -38,18 +38,6 @@ const commands = [
   ["/clear", "Return to the launch screen"],
   ["/help", "All commands and shortcuts"],
 ];
-function Orb() {
-  return (
-    <div className="orb" aria-hidden="true">
-      <div className="orbit orbit-a" />
-      <div className="orbit orbit-b" />
-      <div className="orbit orbit-c" />
-      <div className="orb-core" />
-      <span className="orb-cross cross-a">+</span>
-      <span className="orb-cross cross-b">+</span>
-    </div>
-  );
-}
 function savedModel(): ModelProvider | null {
   try {
     const provider = localStorage.getItem("sudo-model-provider");
@@ -69,13 +57,7 @@ export default function App() {
   const [apiConnecting, setApiConnecting] = useState(true);
   const reconnectRef = useRef<() => void>(() => {});
   const [stage, setStage] = useState<Stage>("overview"),
-    [panel, setPanel] = useState<Panel>(() => {
-      try {
-        return localStorage.getItem("sudo-welcome-v1") ? null : "welcome";
-      } catch {
-        return "welcome";
-      }
-    }),
+    [panel, setPanel] = useState<Panel>(null),
     [command, setCommand] = useState(""),
     [notice, setNotice] = useState("");
   const [model, setModel] = useState<ModelProvider>(
@@ -382,22 +364,22 @@ export default function App() {
     }
     setNotice("Use /help to see available commands.");
   }
-  async function startLaunch() {
+  async function startLaunch(publicOnly = false) {
     setCreating(true);
     setFormError("");
     try {
       const next = await api<Job>("/jobs", {
-        repository: repo,
+        repository: repo.trim(),
         model,
-        privateConsent,
-        skipSuggestions,
-        ...(demoUrl.trim() ? {demoUrl:demoUrl.trim()} : {}),
+        privateConsent: publicOnly ? false : privateConsent,
+        skipSuggestions: publicOnly || skipSuggestions,
+        ...(!publicOnly && demoUrl.trim() ? {demoUrl:demoUrl.trim()} : {}),
       });
       updateJob(next);
       setStage("overview");
       setPanel(null);
       setNotice(
-        "Reading the source and preparing launch context.",
+        "Reading selected files at a fixed GitHub commit. No project code is run.",
       );
     } catch (e) {
       setFormError(e instanceof Error ? e.message : "Could not start launch.");
@@ -474,80 +456,40 @@ export default function App() {
         </div>
         {!workspace ? (
           <>
-            <section className="landing-grid" aria-labelledby="hero-title">
-              <div className="hero-panel">
-                <div className="panel-label">
-                  <span className="red">●</span> PRODUCT LAUNCH CONTROL
-                </div>
-                <Orb />
-                <div className="hero-copy">
-                  <span className="micro">
-                    YOU BUILT IT. HELP PEOPLE GET IT.
-                  </span>
-                  <h1 id="hero-title">
-                    Give your project
-                    <br />a launch story<span className="red">.</span>
-                  </h1>
-                  <p>
-                    Find the audience. Explain the value.
-                    <br />
-                    Create the demo and posts to launch it.
-                  </p>
-                  <button className="primary" onClick={() => open("discover")}>
-                    Find my projects ↗
-                  </button>
-                  <button className="text-button" onClick={() => open("new")}>
-                    or start with a repository →
-                  </button>
-                </div>
-                <span className="coordinate">SUDO / 001</span>
-              </div>
-              <div className="intro-side">
-                <section className="intro-block">
-                  <span className="micro">01 / DISCOVER</span>
-                  <h2>Your GitHub has stories to tell.</h2>
-                  <p>
-                    Scan your GitHub. Pick a project.
-                    <br />
-                    Review its brief. Turn the source into a clear story.
-                  </p>
-                  <div className="code-line">
-                    <span className="red">&gt;</span> public profile → your
-                    shortlist
+            <section className="launch-intake" aria-labelledby="hero-title">
+              <div className="launch-entry">
+                <span className="launch-tag"><i /> RELEASE WORKSPACE</span>
+                <h1 id="hero-title">From repo to<br />release kit<span>.</span></h1>
+                <p>Pick one claim your source can support. Leave with editable LinkedIn and X posts, a script, and the link that backs it up.</p>
+                <form onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!creating && capabilities) void startLaunch(true);
+                }}>
+                  <label htmlFor="quick-repo">Public GitHub repository</label>
+                  <div className="launch-input-row">
+                    <input id="quick-repo" type="url" required value={repo} onChange={(e) => setRepo(e.target.value)}
+                      placeholder="https://github.com/owner/project" aria-describedby="quick-note" aria-invalid={!!formError} />
+                    <button className="primary" disabled={creating || !capabilities}>
+                      {creating ? "Opening…" : "Read repository"} <span aria-hidden="true">↗</span>
+                    </button>
                   </div>
-                  <span className="footnote">
-                    Web apps, CLI tools, libraries, and prototypes.
-                  </span>
-                </section>
-                <section className="intro-block">
-                  <span className="micro">02 / LAUNCH PACK</span>
-                  <h2>Make the value easy to see.</h2>
-                  <ul className="output-list">
-                    <li>
-                      <span>⌕</span> Audience + researched positioning
-                    </li>
-                    <li>
-                      <span>≡</span> A practical launch plan
-                    </li>
-                    <li>
-                      <span>▷</span> Launch video + optional voice and music
-                    </li>
-                    <li>
-                      <span>↗</span> LinkedIn / X drafts with an evidence
-                      receipt
-                    </li>
-                  </ul>
-                  <span className="footnote">
-                    You review and publish. Sudo Launch prepares the marketing.
-                  </span>
-                </section>
+                  {formError && <p className="launch-form-error" role="alert">{formError}</p>}
+                  <span className="launch-note-inline" id="quick-note">No AI key required. We read selected files; we never run them.</span>
+                </form>
+                <div className="launch-alternatives">
+                  <button className="text-button" onClick={() => open("discover")}>Find my projects ↗</button>
+                  <button className="text-button" onClick={() => open("new")}>Private project or demo URL →</button>
+                </div>
               </div>
+              <aside className="launch-output">
+                <div className="launch-output-heading"><span>THE HANDOFF</span><span>YOU APPROVE WHAT GOES OUT</span></div>
+                <ol>
+                  <li><span>01</span><div><strong>Read the source</strong><p>Inspect a README and selected files by commit, not a moving branch.</p></div></li>
+                  <li><span>02</span><div><strong>Write one honest promise</strong><p>Choose an audience, a thing the project does today, and the source behind it.</p></div></li>
+                  <li><span>03</span><div><strong>Take the pieces you need</strong><p>Copy or download the drafts. Add a demo or local voice only when you need it.</p></div></li>
+                </ol>
+              </aside>
             </section>
-            <div className="home-journey" aria-label="How it works">
-              <span>01 · Pick a project</span>
-              <span>02 · Choose a launch story</span>
-              <span>03 · Review & download your pack</span>
-            </div>
             {!!savedJobs.length && (
               <section className="resume-projects">
                 <span className="micro">RECENT LAUNCHES / THIS SESSION</span>

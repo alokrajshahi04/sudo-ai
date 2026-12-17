@@ -35,6 +35,9 @@ export default function LiveWorkspace({
   const editedBrief = useRef(false);
   const [audience, setAudience] = useState(job.launchBrief?.audience || "");
   const [oneLiner, setOneLiner] = useState("");
+  const [proofId, setProofId] = useState("");
+  const proofFiles = job.inspection?.evidence.filter(e => e.kind === "source") || [];
+  const selectedProof = proofFiles.find(e => e.id === proofId);
   const [goal, setGoal] = useState(job.launchBrief?.goal || "");
   const [context, setContext] = useState(
     job.launchBrief?.context ||
@@ -705,44 +708,57 @@ export default function LiveWorkspace({
               </button>
             </div>
             {job.inspection?.private === false && job.launchBrief && !job.positioning && (
-              <details className="research-options starter-stories" open={!modelReady}>
-                <summary>
-                  Start without AI <span className="footnote">No model key or research calls</span>
-                </summary>
-                <form
-                  className="research-options-body"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (running || !job.inspection || !job.launchBrief) return;
-                    void act("starter", {
-                      oneLiner: oneLiner.trim(),
-                      revision: job.inspection.revision,
-                      audience: job.launchBrief.audience,
-                    });
-                  }}
-                >
-                  <label htmlFor="starter-sentence">Describe one thing your project does today.</label>
-                  <input
-                    id="starter-sentence"
-                    value={oneLiner}
-                    onChange={(e) => setOneLiner(e.target.value)}
-                    required
-                    minLength={8}
-                    maxLength={150}
-                    disabled={running}
-                    placeholder="Turn lecture notes into a practice quiz."
-                    aria-describedby="starter-help"
-                  />
-                  <p className="footnote" id="starter-help">
-                    Your sentence, audience and public repo link become two editable drafts:
-                    one for first impressions and one for technical feedback. No code excerpts.
-                  </p>
-                  <button className={modelReady ? "outline compact-action" : "primary"}
-                    disabled={running || oneLiner.trim().length < 8}>
-                    Create starter drafts →
-                  </button>
-                </form>
-              </details>
+              <form className="source-draft-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (running || !job.inspection || !job.launchBrief) return;
+                  void act("starter", {
+                    oneLiner: oneLiner.trim(),
+                    revision: job.inspection.revision,
+                    audience: job.launchBrief.audience,
+                    ...(selectedProof ? { proofId: selectedProof.id } : {}),
+                  });
+                }}>
+                <div className="source-draft-head">
+                  <div><span className="micro">SOURCE → DRAFT</span><h3>Write a release promise</h3></div>
+                  <span className="draft-badge">NO AI KEY</span>
+                </div>
+                <div className={"source-draft-grid" + (proofFiles.length ? " has-proof" : "")}>
+                  <div className="source-draft-claim">
+                <label htmlFor="starter-sentence">Describe one thing your project does today.</label>
+                <input id="starter-sentence" value={oneLiner} onChange={(e) => setOneLiner(e.target.value)}
+                  required minLength={8} maxLength={150} disabled={running}
+                  placeholder="Turn a recorded bug and its retry into two clipped takes."
+                  aria-describedby="starter-help" />
+                {job.inspection.description && job.inspection.description.length <= 150 &&
+                  <button type="button" className="text-button draft-fill" disabled={running}
+                    onClick={() => setOneLiner(job.inspection?.description || "")}>
+                    Use the GitHub description as a starting point
+                  </button>}
+                <p className="footnote" id="starter-help">
+                  Both drafts use your words. The chosen file goes in the evidence receipt and LinkedIn draft, not its contents. Review the claim yourself.
+                </p>
+                <button className="primary" disabled={running || oneLiner.trim().length < 8}>
+                  Create starter drafts →
+                </button>
+                  </div>
+                {proofFiles.length > 0 && (
+                  <div className="proof-picker">
+                    <label htmlFor="starter-proof">Attach a source <small>Optional · pinned to {job.inspection.revision.slice(0, 7)}</small></label>
+                    <select id="starter-proof" value={selectedProof?.id || ""} disabled={running} onChange={(e) => setProofId(e.target.value)}>
+                      <option value="">No supporting file selected</option>
+                      {proofFiles.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
+                    </select>
+                    {selectedProof && (
+                      <div className="proof-preview">
+                        <pre>{selectedProof.excerpt.slice(0, 420)}{selectedProof.excerpt.length > 420 ? "…" : ""}</pre>
+                        <a href={selectedProof.url} target="_blank" rel="noreferrer">Review pinned file ↗</a>
+                      </div>
+                    )}
+                  </div>
+                )}
+                </div>
+              </form>
             )}
             <details className="research-options">
               <summary>
@@ -926,7 +942,7 @@ export default function LiveWorkspace({
                       </div>
                       <span className="footnote">
                         {job.positioning?.provider === "template"
-                          ? "Creator template · check claims before sharing"
+                          ? (a.evidenceIds.length > 1 ? "Creator draft · pinned source attached" : "Creator draft · check claims before sharing")
                           : a.evidenceIds.length + " supporting references · review claims"}
                       </span>
                     </button>
@@ -994,19 +1010,20 @@ export default function LiveWorkspace({
             <header className="flow-heading pack-heading">
               <div>
                 <span className="micro">STEP 3 / LAUNCH PACK</span>
-                <h2>Review it. Make it yours. Launch.</h2>
+                <h2>Your posts and script</h2>
                 <p>
                   Copy or download your drafts and publish them yourself. Video
                   is optional.
                 </p>
               </div>
-              <button
-                className="primary"
-                disabled={!chosen || running || draftDirty}
-                onClick={() => void downloadZip()}
-              >
-                Download complete ZIP ↓
-              </button>
+              <div className="pack-download-actions">
+                <button className="primary" disabled={!chosen || running || draftDirty} onClick={downloadKit}>
+                  Download text draft ↓
+                </button>
+                <button className="outline" disabled={!chosen || running || draftDirty} onClick={() => void downloadZip()}>
+                  Download complete ZIP ↓
+                </button>
+              </div>
             </header>
             {chosen ? (
               <>
@@ -1039,13 +1056,6 @@ export default function LiveWorkspace({
                     slides and reminders.
                   </p>
                 )}
-                <button
-                  className="text-button"
-                  disabled={running || draftDirty}
-                  onClick={downloadKit}
-                >
-                  Download text draft ↓
-                </button>
                 <details className="pack-section" aria-label="Carousel section">
                   <summary>
                     <span>

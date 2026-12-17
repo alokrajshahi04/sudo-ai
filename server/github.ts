@@ -41,15 +41,20 @@ export function parseRepo(value: string) {
   return { owner, repo, canonical: `https://github.com/${owner}/${repo}` };
 }
 export async function github(path: string, token?: string): Promise<any> {
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "User-Agent": "SudoLaunch/0.1",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    signal: AbortSignal.timeout(15_000),
-    redirect: "error",
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.github.com${path}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "SudoLaunch/0.1",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: AbortSignal.timeout(15_000),
+      redirect: "error",
+    });
+  } catch {
+    throw new AppError(502, "Could not connect to GitHub to read source. Check your connection and retry. No project code was run.");
+  }
   if (!response.ok)
     throw new AppError(
       response.status === 404 ? 404 : 502,
