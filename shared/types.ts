@@ -172,6 +172,7 @@ export interface Capabilities {
   defaultModelProvider?: ModelProvider;
   models: { provider: ModelProvider; model: string; configured: boolean }[];
   narration: boolean;
+  localNarration?: boolean;
   music?: boolean;
   promo?: boolean;
   capture?: boolean;

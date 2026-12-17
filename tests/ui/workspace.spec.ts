@@ -1087,3 +1087,16 @@ test("recovery detects a newer saved revision and lets the user rescue their edi
   await expect(post).toHaveValue("Newer reviewed wording");
   expect(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith("sudo-draft-recovery:")))).toBe(false);
 });
+
+test("missing local voice explains setup without spending quota or blocking the launch pack", async ({ page }) => {
+  const backend = await mockApi(page, { restored: readyPack(), configured: false });
+  await page.goto("/");
+  await page.getByText("Create a launch video", { exact: true }).click();
+  await page.getByText("Voice & captions", { exact: true }).click();
+  await expect(page.getByLabel("Narration engine")).toHaveValue("local");
+  await expect(page.getByText("npm run voice:setup -- --download")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Generate locally →" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Download complete ZIP ↓" })).toBeEnabled();
+  await assertWorkspaceFits(page);
+  expect(backend.calls).not.toContain("narrate");
+});

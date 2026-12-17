@@ -85,6 +85,15 @@ test("no-key public repo → confirmed brief → two stories → reviewable ZIP,
     assert.equal((await post(root + "/starter", input)).status, 409);
     assert.equal((await post(root + "/angle", { index: 1 })).status, 200);
     assert.equal((await post(root + "/strategy", {})).status, 200);
+    const script = { text: "An English voice sample.", provider: "local", approved: true };
+    for (const invalid of [{ ...script, approved: false }, { ...script, provider: "unknown" }, { ...script, voice: "custom" }])
+      assert.equal((await post(root + "/narrate", invalid)).status, 400);
+    const caps = await setup.json();
+    if (!caps.localNarration) {
+      const blocked = await post(root + "/narrate", script);
+      assert.equal(blocked.status, 409);
+      assert.match((await blocked.json()).error, /No paid fallback/);
+    }
     const zip = await fetch(base + root + "/pack.zip", { headers });
     const files = unzipSync(new Uint8Array(await zip.arrayBuffer()));
     const linkedin = strFromU8(files["posts/linkedin.txt"]);
